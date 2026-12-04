@@ -354,3 +354,9 @@ The owner asked to build all remaining phases even though the Cloudflare keys wo
 **Files:** `backend/src/config/institution.ts`; PRD §1.8 and the data-model example updated.
 **How verified:** typecheck clean; `auth.test.ts` 25/25 (tests use `CSC`, which kept its code); the running API serves the new list; the sign-up dropdown shows exactly these four. The one existing dev account already uses a valid code, so no migration was needed.
 **Note:** names can be changed at any time; codes are stored on each user, so they should stay fixed once real students sign up.
+
+### Step 34: Pushed to GitHub
+**Date:** 2026-12-04
+
+**What:** Initialised git, committed the whole project as `first commit` on `main`, and pushed to https://github.com/folabas/class-connect (the repository was empty beforehand). GitHub's suggested `echo "# class-connect" >> README.md` was skipped because it would have appended a stray heading to the existing README.
+**Safety checks before pushing:** `backend/.env` (Cloudflare tokens, JWT secret), `frontend/.env.local`, `node_modules`, `dist` and `.next` are all git-ignored. The staged content was searched for the actual secret values, and none were found. 117 files committed, including `frontend/AGENTS.md` (written automatically by `next dev`; Next.js recommends committing it).
