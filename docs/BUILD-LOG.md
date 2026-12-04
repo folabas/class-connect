@@ -383,3 +383,5 @@ The owner asked to build all remaining phases even though the Cloudflare keys wo
 2. After changing settings: `open Dockerfile: no such file or directory`. The context was now the root, but Render looked for `./Dockerfile` at the root.
 **Fix:** moved `backend/Dockerfile` → `Dockerfile` at the repo root, so Render's **default** Docker settings (root directory empty, `./Dockerfile`, context `.`) work with nothing to configure. Updated the comment inside it and `docs/DEPLOY.md`.
 **Verified:** Docker Desktop isn't running on this machine, so the image itself was not built. Instead both Dockerfile stages were replayed on a fresh clone: the build stage (`npm ci --workspace backend` + `tsc`) and the runtime stage (clean `npm ci --workspace backend --omit=dev`, then boot `node backend/dist/server.js` in production mode).
+
+**Pushed:** commits `c88e45d`, `5bd0658`, `09a3f04` pushed to GitHub (`main` = `09a3f04`). Only `frontend/.env.example` (blank template) is tracked among env files.
