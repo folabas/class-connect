@@ -12,7 +12,7 @@ Any host that supports **WebSockets and long-running processes**: Render, Railwa
 
 **With Docker** (build from the repository root):
 ```powershell
-docker build -f backend/Dockerfile -t classconnect-api .
+docker build -t classconnect-api .
 docker run -p 5000:5000 --env-file backend/.env classconnect-api
 ```
 **Without Docker:** `npm ci --workspace backend`, `npm run build --workspace backend`, `node backend/dist/server.js`.

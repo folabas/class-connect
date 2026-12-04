@@ -1,5 +1,7 @@
-# ClassConnect API. Build from the REPOSITORY ROOT (npm workspaces share one lockfile):
-#   docker build -f backend/Dockerfile -t classconnect-api .
+# ClassConnect API. Lives at the repo root because the build needs the root
+# package-lock.json (npm workspaces). Render and plain `docker build .` both
+# find it with default settings.
+#   docker build -t classconnect-api .
 #   docker run -p 5000:5000 --env-file backend/.env classconnect-api
 
 FROM node:22-alpine AS build

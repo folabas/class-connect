@@ -374,3 +374,12 @@ The owner asked to build all remaining phases even though the Cloudflare keys wo
 **What:** Created `backend/.env.production` (git-ignored) for pasting into Render: `NODE_ENV=production`, a **new** 64-character JWT secret (different from the local dev one), `ALLOWED_ORIGINS` and `FRONTEND_URL` = `https://class-connect-ruddy.vercel.app`, and the existing Cloudflare keys. `MONGODB_URI` is still a placeholder until the Atlas cluster exists. The local `backend/.env` is unchanged, so development keeps working.
 **How verified:** the values pass the app's startup validation (production mode, origin parsed, TURN and SFU detected); the file is git-ignored and nothing env-related is pending in git.
 **Next for the owner:** fill in `MONGODB_URI`, paste into Render; set `NEXT_PUBLIC_API_URL` on Vercel to the Render service URL and redeploy the frontend.
+
+### Step 37: Render Docker build fixes
+**Date:** 2026-12-04 · **Phase:** 8
+
+**What happened:** the owner created the Render service as a **Docker** service (not the Node runtime from `render.yaml`).
+1. First build: `"/backend": not found`, `"/package-lock.json": not found`. Render was building with `backend/` as the build context, but the Dockerfile needs the repo root (shared workspace lockfile).
+2. After changing settings: `open Dockerfile: no such file or directory`. The context was now the root, but Render looked for `./Dockerfile` at the root.
+**Fix:** moved `backend/Dockerfile` → `Dockerfile` at the repo root, so Render's **default** Docker settings (root directory empty, `./Dockerfile`, context `.`) work with nothing to configure. Updated the comment inside it and `docs/DEPLOY.md`.
+**Verified:** Docker Desktop isn't running on this machine, so the image itself was not built. Instead both Dockerfile stages were replayed on a fresh clone: the build stage (`npm ci --workspace backend` + `tsc`) and the runtime stage (clean `npm ci --workspace backend --omit=dev`, then boot `node backend/dist/server.js` in production mode).
