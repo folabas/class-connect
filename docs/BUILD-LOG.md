@@ -385,3 +385,10 @@ The owner asked to build all remaining phases even though the Cloudflare keys wo
 **Verified:** Docker Desktop isn't running on this machine, so the image itself was not built. Instead both Dockerfile stages were replayed on a fresh clone: the build stage (`npm ci --workspace backend` + `tsc`) and the runtime stage (clean `npm ci --workspace backend --omit=dev`, then boot `node backend/dist/server.js` in production mode).
 
 **Pushed:** commits `c88e45d`, `5bd0658`, `09a3f04` pushed to GitHub (`main` = `09a3f04`). Only `frontend/.env.example` (blank template) is tracked among env files.
+
+### Step 38: Full screen for shared video
+**Date:** 2026-12-04
+
+**What:** Owner asked to be able to watch the screen in full screen. `VideoTile` gained an `allowFullscreen` option: a full-screen button in the top-right corner (always visible on phones, on hover on desktop), plus **double-click** to toggle. **Esc** exits, and the button icon follows full-screen changes made any way. The label stays visible in full screen, and camera tiles switch from crop to fit so nothing is cut off. iPhone Safari can't make a `<div>` full screen, so it falls back to the video element's native full screen. Enabled on the main stage (screen share / host camera), the inset staff cameras and the student camera gallery; not on your own previews.
+**Files:** `frontend/src/components/room/MediaElements.tsx`, `frontend/src/components/room/Stage.tsx`.
+**How verified:** typecheck + lint clean. In the browser pane, with a host sharing the synthetic test slide, the button appears on the stage, and one click calls `requestFullscreen()` on the stage element from a real user gesture (checked with an instrumented API). The embedded pane holds full-screen requests pending, so actually entering full screen could not be shown there; it needs a normal browser (Chrome/Edge/Firefox/Safari), which grants it on click. A temporary test-only change (button on the presenter's own preview) was removed. A `127.0.0.2` second test address was tried and reverted (the pane blocks it). Test data deleted.

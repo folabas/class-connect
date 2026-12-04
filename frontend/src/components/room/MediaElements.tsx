@@ -1,9 +1,16 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Maximize, Minimize } from 'lucide-react';
 import type { RemoteTrack } from '@/hooks/useClassMedia';
 
-/** A <video> bound to one MediaStreamTrack. */
+/** iPhone Safari cannot make a <div> full screen, only the <video> itself. */
+type IOSVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
+
+/**
+ * A <video> bound to one MediaStreamTrack. With `allowFullscreen`, a button
+ * (and double-click) shows it full screen, with the label kept on top.
+ */
 export function VideoTile({
   track,
   label,
@@ -11,6 +18,7 @@ export function VideoTile({
   mirror = false,
   className = '',
   fit = 'contain',
+  allowFullscreen = false,
 }: {
   track: MediaStreamTrack;
   label?: string;
@@ -18,8 +26,12 @@ export function VideoTile({
   mirror?: boolean;
   className?: string;
   fit?: 'contain' | 'cover';
+  allowFullscreen?: boolean;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -30,17 +42,53 @@ export function VideoTile({
     };
   }, [track]);
 
+  // Follow full screen changes made any way (button, Esc key, browser UI).
+  useEffect(() => {
+    if (!allowFullscreen) return;
+    const onChange = () => setIsFullscreen(document.fullscreenElement === boxRef.current);
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, [allowFullscreen]);
+
+  const toggleFullscreen = () => {
+    const box = boxRef.current;
+    const video = ref.current as IOSVideo | null;
+    if (!box || !video) return;
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => undefined);
+    } else if (box.requestFullscreen) {
+      void box.requestFullscreen().catch(() => video.webkitEnterFullscreen?.());
+    } else {
+      video.webkitEnterFullscreen?.();
+    }
+  };
+
   return (
-    <div className={`relative overflow-hidden rounded-lg bg-black ${className}`}>
+    <div
+      ref={boxRef}
+      className={`group relative overflow-hidden bg-black ${isFullscreen ? '' : 'rounded-lg'} ${className}`}
+      onDoubleClick={allowFullscreen ? toggleFullscreen : undefined}
+    >
       <video
         ref={ref}
         autoPlay
         playsInline
         muted={muted}
-        className={`h-full w-full ${fit === 'cover' ? 'object-cover' : 'object-contain'}`}
+        className={`h-full w-full ${fit === 'cover' && !isFullscreen ? 'object-cover' : 'object-contain'}`}
         style={mirror ? { transform: 'scaleX(-1)' } : undefined}
       />
       {label && <span className="absolute bottom-2 left-2 rounded bg-black/60 px-2 py-0.5 text-xs text-white">{label}</span>}
+      {allowFullscreen && (
+        <button
+          type="button"
+          onClick={toggleFullscreen}
+          aria-label={isFullscreen ? 'Exit full screen' : 'Full screen'}
+          title={isFullscreen ? 'Exit full screen (Esc)' : 'Full screen (or double-click)'}
+          className="absolute right-2 top-2 rounded-md bg-black/60 p-1.5 text-white opacity-80 transition-opacity hover:opacity-100 focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+        >
+          {isFullscreen ? <Minimize className="size-5" /> : <Maximize className="size-5" />}
+        </button>
+      )}
     </div>
   );
 }

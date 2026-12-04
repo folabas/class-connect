@@ -61,7 +61,7 @@ export function Stage({
         {local.screen ? (
           <VideoTile track={local.screen} label="You are sharing your screen" className="h-full w-full" />
         ) : main ? (
-          <VideoTile track={main.track} label={`${nameOf(main.userId)}${main.kind === 'screen' ? ' · screen' : ''}`} className="h-full w-full" />
+          <VideoTile track={main.track} label={`${nameOf(main.userId)}${main.kind === 'screen' ? ' · screen' : ''}`} className="h-full w-full" allowFullscreen />
         ) : (
           <div className="p-6 text-center">
             <p className="text-lg font-medium">Class is live</p>
@@ -73,7 +73,7 @@ export function Stage({
         {(side.length > 0 || local.video) && (
           <div className="absolute bottom-3 right-3 flex gap-2">
             {side.map((t) => (
-              <VideoTile key={t.trackName} track={t.track} label={nameOf(t.userId)} className="h-24 w-40" fit="cover" />
+              <VideoTile key={t.trackName} track={t.track} label={nameOf(t.userId)} className="h-24 w-40" fit="cover" allowFullscreen />
             ))}
             {local.video && <VideoTile track={local.video} label="You" mirror className="h-24 w-40" fit="cover" />}
           </div>
@@ -100,7 +100,7 @@ export function Stage({
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
             {studentCams.map((t) => (
-              <VideoTile key={t.trackName} track={t.track} label={nameOf(t.userId)} className="aspect-video" fit="cover" />
+              <VideoTile key={t.trackName} track={t.track} label={nameOf(t.userId)} className="aspect-video" fit="cover" allowFullscreen />
             ))}
           </div>
         </div>
