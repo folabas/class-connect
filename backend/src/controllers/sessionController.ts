@@ -7,7 +7,7 @@ import { endSession, serializeSession } from '../services/sessionService';
 import { AppError } from '../utils/errors';
 import { sendData } from '../utils/http';
 import { loadClassById, requireRole, serializeClass } from './classController';
-import { attendanceCsv, attendanceRows, segmentsCsv } from '../services/attendance';
+import { attendanceCsv, attendanceRows, attendanceWorkbook, segmentsCsv } from '../services/attendance';
 import { Message, serializeMessage } from '../models/Message';
 
 async function loadSession(id: string): Promise<IClassSession> {
@@ -100,4 +100,29 @@ export async function getMessages(req: AuthRequest, res: Response): Promise<void
 
     const page = await Message.find(filter).sort({ createdAt: -1 }).limit(limit).lean();
     sendData(res, 200, { messages: page.reverse().map(serializeMessage), hasMore: page.length === limit });
+}
+
+// GET /api/sessions/:id/attendance.xlsx: staff only. Excel with one table per department.
+export async function exportAttendanceWorkbook(req: AuthRequest, res: Response): Promise<void> {
+    const session = await loadSession(String(req.params.id));
+    const cls = await loadClassById(session.classId.toString());
+    await requireRole(cls, req.user!.userId, ['host', 'cohost']);
+
+    const now = new Date();
+    const end = session.endedAt ?? now;
+    const classSeconds = session.startedAt ? Math.max(0, (end.getTime() - session.startedAt.getTime()) / 1000) : 0;
+    const rows = await attendanceRows(session._id.toString(), session, now);
+    const buffer = await attendanceWorkbook(rows, {
+        classTitle: cls.title,
+        courseCode: cls.courseCode ?? null,
+        startedAt: session.startedAt,
+        endedAt: session.endedAt,
+        classSeconds,
+    });
+
+    const date = (session.startedAt ?? session.openedAt).toISOString().slice(0, 10);
+    const slug = (cls.courseCode ?? cls.title).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'class';
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="attendance-${slug}-${date}.xlsx"`);
+    res.status(200).send(buffer);
 }

@@ -30,7 +30,7 @@ export default function SessionAttendancePage() {
   );
 }
 
-type SortKey = 'name' | 'time' | 'matric';
+type SortKey = 'department' | 'name' | 'time' | 'matric';
 
 function Report({ code, sessionId, token }: { code: string; sessionId: string; token: string }) {
   const { data, error } = useResource(
@@ -45,15 +45,21 @@ function Report({ code, sessionId, token }: { code: string; sessionId: string; t
     { intervalMs: 15_000 },
   );
   const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<SortKey>('name');
+  const [sort, setSort] = useState<SortKey>('department');
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     const filtered = (data?.report.rows ?? []).filter(
-      (r) => !q || r.fullName.toLowerCase().includes(q) || r.matricNumber.toLowerCase().includes(q) || r.department.toLowerCase().includes(q),
+      (r) => !q || r.fullName.toLowerCase().includes(q) || r.matricNumber.toLowerCase().includes(q) || r.departmentName.toLowerCase().includes(q),
     );
     return filtered.sort((a, b) =>
-      sort === 'time' ? b.totalSeconds - a.totalSeconds : sort === 'matric' ? a.matricNumber.localeCompare(b.matricNumber) : a.fullName.localeCompare(b.fullName),
+      sort === 'time'
+        ? b.totalSeconds - a.totalSeconds
+        : sort === 'matric'
+          ? a.matricNumber.localeCompare(b.matricNumber)
+          : sort === 'department'
+            ? a.departmentName.localeCompare(b.departmentName) || a.fullName.localeCompare(b.fullName)
+            : a.fullName.localeCompare(b.fullName),
     );
   }, [data, query, sort]);
 
@@ -63,6 +69,8 @@ function Report({ code, sessionId, token }: { code: string; sessionId: string; t
   const { report, cls } = data;
   const staff = isStaff(cls.role);
   const s = report.session;
+  const downloadExcel = () =>
+    downloadFile(`/api/sessions/${sessionId}/attendance.xlsx`, token, 'attendance.xlsx').catch((e) => toast.error((e as Error).message));
   const download = (detail: boolean) =>
     downloadFile(`/api/sessions/${sessionId}/attendance.csv${detail ? '?detail=segments' : ''}`, token, 'attendance.csv').catch((e) =>
       toast.error((e as Error).message),
@@ -85,8 +93,11 @@ function Report({ code, sessionId, token }: { code: string; sessionId: string; t
           <StatusBadge status={s.status} />
           {staff && (
             <>
+              <Button onClick={() => void downloadExcel()} title="One table per department">
+                Excel by department
+              </Button>
               <Button variant="outline" onClick={() => void download(false)}>
-                Download CSV
+                CSV
               </Button>
               <Button variant="ghost" onClick={() => void download(true)}>
                 Join/leave detail
@@ -102,6 +113,7 @@ function Report({ code, sessionId, token }: { code: string; sessionId: string; t
           <label className="flex items-center gap-2 text-sm text-muted-foreground">
             Sort
             <select className="rounded-md border bg-transparent px-2 py-1" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
+              <option value="department">Department</option>
               <option value="name">Name</option>
               <option value="matric">Matric number</option>
               <option value="time">Time in class</option>
@@ -135,7 +147,7 @@ function Report({ code, sessionId, token }: { code: string; sessionId: string; t
                   {r.role !== 'student' && <span className="ml-2 text-xs text-muted-foreground">({r.role})</span>}
                 </td>
                 <td className="px-4 py-2 font-mono text-xs">{r.matricNumber}</td>
-                <td className="px-4 py-2">{r.department}</td>
+                <td className="px-4 py-2">{r.departmentName}</td>
                 <td className="px-4 py-2 text-right tabular-nums">{formatMinutes(r.totalSeconds)}</td>
                 <td className="px-4 py-2 text-right tabular-nums text-muted-foreground">{formatMinutes(r.lobbySeconds)}</td>
                 <td className="px-4 py-2 text-right tabular-nums">{r.percent.toFixed(1)}%</td>

@@ -186,6 +186,7 @@ function Room({ code, sessionId, token }: { code: string; sessionId: string; tok
               status={session.status}
               mediaStatus={media.status}
               mediaError={media.error}
+              screenQuality={media.screenQuality}
               remote={media.remote}
               local={media.local}
               names={names}

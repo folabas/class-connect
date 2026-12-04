@@ -42,6 +42,10 @@ export const DEPARTMENTS = [
   { code: 'SEN', name: 'Software Engineering' },
   { code: 'CIS', name: 'Computer and Information Science' },
   { code: 'CEE', name: 'Computer and Electronics Engineering' },
+  { code: 'CYB', name: 'Cybersecurity' },
+  { code: 'CSE', name: 'Computer Science and Economics' },
+  { code: 'IFT', name: 'Information Technology' },
+  { code: 'IFS', name: 'Information Systems' },
 ] as const;
 
 export const MATRIC_PATTERN = /^LCU\/[A-Z]{2,4}\/\d{2}\/\d{3,6}$/;

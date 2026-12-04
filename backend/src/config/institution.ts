@@ -21,6 +21,10 @@ export const DEPARTMENTS: readonly Department[] = [
     { code: 'SEN', name: 'Software Engineering' },
     { code: 'CIS', name: 'Computer and Information Science' },
     { code: 'CEE', name: 'Computer and Electronics Engineering' },
+    { code: 'CYB', name: 'Cybersecurity' },
+    { code: 'CSE', name: 'Computer Science and Economics' },
+    { code: 'IFT', name: 'Information Technology' },
+    { code: 'IFS', name: 'Information Systems' },
 ];
 
 const DEPARTMENT_CODES = new Set(DEPARTMENTS.map((d) => d.code));
@@ -51,4 +55,11 @@ export function normalizeMatric(value: string): string {
 
 export function isValidMatric(normalized: string): boolean {
     return MATRIC_PATTERN.test(normalized);
+}
+
+const DEPARTMENT_NAMES = new Map(DEPARTMENTS.map((d) => [d.code, d.name]));
+
+/** Full department name for a stored code (exports never show bare codes). */
+export function departmentName(code: string): string {
+    return DEPARTMENT_NAMES.get(code) ?? code;
 }

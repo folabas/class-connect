@@ -18,6 +18,7 @@ import { AttendanceRecord, AttendanceSegment, type SegmentEndReason } from '../m
 import type { ClassRole } from '../models/ClassMember';
 import { User } from '../models/User';
 import { isDuplicateKey } from '../utils/errors';
+import { departmentName } from '../config/institution';
 
 /** An open record with no heartbeat for this long, and nobody present, is closed. */
 export const STALE_AFTER_MS = 2 * 60 * 1000;
@@ -126,7 +127,10 @@ export interface AttendanceRow {
     userId: string;
     fullName: string;
     matricNumber: string;
+    /** Stored code, e.g. CSC. */
     department: string;
+    /** Full name, e.g. Computer Science: what people see and exports use. */
+    departmentName: string;
     role: ClassRole;
     firstJoinedAt: Date;
     lastLeftAt: Date | null;
@@ -174,7 +178,7 @@ export async function attendanceRows(sessionId: string, session: SessionTimes, n
         lobbyByUser.set(seg.userId.toString(), (lobbyByUser.get(seg.userId.toString()) ?? 0) + lobby);
     }
 
-    return records.map((r) => {
+    const rows = records.map((r) => {
         const live = r.openSince ? Math.max(0, (now.getTime() - r.openSince.getTime()) / 1000) : 0;
         const total = r.totalSeconds + live;
         const lobby = lobbyByUser.get(r.userId.toString()) ?? 0;
@@ -184,6 +188,7 @@ export async function attendanceRows(sessionId: string, session: SessionTimes, n
             fullName: r.fullName,
             matricNumber: r.matricNumber,
             department: r.department,
+            departmentName: departmentName(r.department),
             role: r.role,
             firstJoinedAt: r.firstJoinedAt,
             lastLeftAt: r.lastLeftAt,
@@ -194,6 +199,16 @@ export async function attendanceRows(sessionId: string, session: SessionTimes, n
             joinCount: r.joinCount,
         };
     });
+    return sortByDepartment(rows);
+}
+
+/** Department by department (by full name), then by student name within each. */
+export function sortByDepartment<T extends { departmentName: string; fullName: string }>(rows: T[]): T[] {
+    return [...rows].sort(
+        (a, b) =>
+            a.departmentName.localeCompare(b.departmentName, 'en', { sensitivity: 'base' }) ||
+            a.fullName.localeCompare(b.fullName, 'en', { sensitivity: 'base' }),
+    );
 }
 
 function csvCell(value: unknown): string {
@@ -207,13 +222,14 @@ export function toCsv(header: string[], rows: unknown[][]): string {
     return [header, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
 
+/** One table, sorted department by department, with full department names. */
 export function attendanceCsv(rows: AttendanceRow[]): string {
     return toCsv(
-        ['Full name', 'Matric number', 'Department', 'Role', 'First joined', 'Last left', 'Total minutes', 'Lobby minutes', '% of session', 'Times joined'],
-        rows.map((r) => [
+        ['Department', 'Full name', 'Matric number', 'Role', 'First joined', 'Last left', 'Total minutes', 'Lobby minutes', '% of session', 'Times joined'],
+        sortByDepartment(rows).map((r) => [
+            r.departmentName,
             r.fullName,
             r.matricNumber,
-            r.department,
             r.role,
             r.firstJoinedAt,
             r.inClass ? 'still in class' : r.lastLeftAt,
@@ -228,15 +244,159 @@ export function attendanceCsv(rows: AttendanceRow[]): string {
 export async function segmentsCsv(sessionId: string): Promise<string> {
     const [segments, records] = await Promise.all([
         AttendanceSegment.find({ sessionId }).sort({ startedAt: 1 }).lean(),
-        AttendanceRecord.find({ sessionId }).select('userId fullName matricNumber').lean(),
+        AttendanceRecord.find({ sessionId }).select('userId fullName matricNumber department').lean(),
     ]);
     const who = new Map(records.map((r) => [r.userId.toString(), r]));
+    const rows = segments.map((s) => {
+        const r = who.get(s.userId.toString());
+        return {
+            departmentName: departmentName(r?.department ?? ''),
+            fullName: r?.fullName ?? '',
+            matricNumber: r?.matricNumber ?? '',
+            segment: s,
+        };
+    });
+    // Department, then student, then each student's joins in time order.
+    const byText = (x: string, y: string) => x.localeCompare(y, 'en', { sensitivity: 'base' });
+    const sorted = [...rows].sort(
+        (a, b) =>
+            byText(a.departmentName, b.departmentName) ||
+            byText(a.fullName, b.fullName) ||
+            a.segment.startedAt.getTime() - b.segment.startedAt.getTime(),
+    );
     return toCsv(
-        ['Full name', 'Matric number', 'Joined', 'Left', 'Minutes', 'How it ended'],
-        segments.map((s) => {
-            const r = who.get(s.userId.toString());
+        ['Department', 'Full name', 'Matric number', 'Joined', 'Left', 'Minutes', 'How it ended'],
+        sorted.map(({ departmentName: dept, fullName, matricNumber, segment: s }) => {
             const minutes = s.endedAt ? ((s.endedAt.getTime() - s.startedAt.getTime()) / 60000).toFixed(1) : '';
-            return [r?.fullName ?? '', r?.matricNumber ?? '', s.startedAt, s.endedAt ?? 'still in class', minutes, s.endReason ?? ''];
+            return [dept, fullName, matricNumber, s.startedAt, s.endedAt ?? 'still in class', minutes, s.endReason ?? ''];
         }),
     );
+}
+
+/* ------------------------------------------------------------------------ */
+/* Excel export: one table per department                                   */
+/* ------------------------------------------------------------------------ */
+
+export interface WorkbookMeta {
+    classTitle: string;
+    courseCode: string | null;
+    startedAt: Date | null;
+    endedAt: Date | null;
+    classSeconds: number;
+}
+
+const COLUMNS = [
+    { name: 'Full name', key: 'fullName', width: 28 },
+    { name: 'Matric number', key: 'matricNumber', width: 20 },
+    { name: 'Role', key: 'role', width: 10 },
+    { name: 'First joined', key: 'firstJoinedAt', width: 20, numFmt: 'yyyy-mm-dd hh:mm' },
+    { name: 'Last left', key: 'lastLeft', width: 20, numFmt: 'yyyy-mm-dd hh:mm' },
+    { name: 'Total minutes', key: 'totalMinutes', width: 14, numFmt: '0.0' },
+    { name: 'Lobby minutes', key: 'lobbyMinutes', width: 14, numFmt: '0.0' },
+    { name: '% of session', key: 'percent', width: 13, numFmt: '0.0' },
+    { name: 'Times joined', key: 'joinCount', width: 13 },
+] as const;
+
+function rowValues(r: AttendanceRow) {
+    return [
+        r.fullName,
+        r.matricNumber,
+        r.role,
+        r.firstJoinedAt,
+        r.inClass ? 'still in class' : r.lastLeftAt,
+        Math.round((r.totalSeconds / 60) * 10) / 10,
+        Math.round((r.lobbySeconds / 60) * 10) / 10,
+        r.percent,
+        r.joinCount,
+    ];
+}
+
+/** Excel sheet names: max 31 chars, no : \ / ? * [ ], unique. Shortened readably. */
+function sheetName(name: string, used: Set<string>): string {
+    // Shorten readably before cutting: "and" -> "&", then "Engineering" -> "Eng."
+    let readable = name.replace(/[:\\/?*[\]]/g, ' ').trim();
+    if (readable.length > 31) readable = readable.replace(/\band\b/gi, '&');
+    if (readable.length > 31) readable = readable.replace(/\bEngineering\b/gi, 'Eng.');
+    const base = readable.slice(0, 31) || 'Sheet';
+    let candidate = base;
+    for (let i = 2; used.has(candidate.toLowerCase()); i += 1) candidate = `${base.slice(0, 28)} ${i}`;
+    used.add(candidate.toLowerCase());
+    return candidate;
+}
+
+/** Excel table names: letters, digits, underscores; start with a letter. */
+function tableName(name: string, index: number): string {
+    return `T${index}_${name.replace(/[^A-Za-z0-9]+/g, '_')}`.slice(0, 250);
+}
+
+/**
+ * Workbook with a Summary sheet, an "All students" sheet sorted department by
+ * department, and one sheet per department, each a real Excel table (filter
+ * buttons, banded rows). Strings are written as text, never formulas, so a
+ * name like "=HYPERLINK(...)" cannot execute.
+ */
+export async function attendanceWorkbook(rows: AttendanceRow[], meta: WorkbookMeta): Promise<Buffer> {
+    const ExcelJS = (await import('exceljs')).default;
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'ClassConnect';
+    wb.created = new Date();
+
+    const sorted = sortByDepartment(rows);
+    const byDept = new Map<string, AttendanceRow[]>();
+    for (const r of sorted) {
+        const list = byDept.get(r.departmentName) ?? [];
+        list.push(r);
+        byDept.set(r.departmentName, list);
+    }
+    const used = new Set<string>();
+
+    // Summary
+    const summary = wb.addWorksheet(sheetName('Summary', used));
+    summary.columns = [{ width: 34 }, { width: 18 }, { width: 18 }];
+    const title = meta.courseCode ? `${meta.courseCode} · ${meta.classTitle}` : meta.classTitle;
+    summary.addRow([`Attendance: ${title}`]).font = { bold: true, size: 14 };
+    summary.addRow(['Started', meta.startedAt ?? 'not started']);
+    summary.addRow(['Ended', meta.endedAt ?? 'still live']);
+    summary.addRow(['Taught minutes', Math.round((meta.classSeconds / 60) * 10) / 10]);
+    for (const cellRow of [2, 3]) summary.getCell(`B${cellRow}`).numFmt = 'yyyy-mm-dd hh:mm';
+    summary.addRow([]);
+    const head = summary.addRow(['Department', 'Attended', 'Average %']);
+    head.font = { bold: true };
+    for (const [dept, list] of byDept) {
+        const students = list.filter((r) => r.role === 'student');
+        const avg = students.length ? students.reduce((s, r) => s + r.percent, 0) / students.length : 0;
+        summary.addRow([dept, students.length, Math.round(avg * 10) / 10]);
+    }
+    summary.addRow([]);
+    summary.addRow(['Total minutes include lobby time; % is measured against taught time (host start to end).']).font = {
+        italic: true,
+        color: { argb: 'FF666666' },
+    };
+
+    // One table per sheet: "All students" first, then each department.
+    const addTableSheet = (name: string, list: AttendanceRow[], withDept: boolean, index: number) => {
+        const ws = wb.addWorksheet(sheetName(name, used), { views: [{ state: 'frozen', ySplit: 1 }] });
+        const cols = withDept ? [{ name: 'Department', key: 'dept', width: 34 }, ...COLUMNS] : [...COLUMNS];
+        ws.addTable({
+            name: tableName(name, index),
+            ref: 'A1',
+            headerRow: true,
+            style: { theme: 'TableStyleMedium2', showRowStripes: true },
+            columns: cols.map((c) => ({ name: c.name, filterButton: true })),
+            rows: list.length
+                ? list.map((r) => (withDept ? [r.departmentName, ...rowValues(r)] : rowValues(r)))
+                : [cols.map(() => '')],
+        });
+        cols.forEach((c, i) => {
+            const column = ws.getColumn(i + 1);
+            column.width = c.width;
+            if ('numFmt' in c && c.numFmt) column.numFmt = c.numFmt;
+        });
+    };
+
+    addTableSheet('All students', sorted, true, 0);
+    let index = 1;
+    for (const [dept, list] of byDept) addTableSheet(dept, list, false, index++);
+
+    return Buffer.from(await wb.xlsx.writeBuffer());
 }

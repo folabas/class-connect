@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Socket } from 'socket.io-client';
 import { toast } from 'sonner';
 import { ApiError, apiGet, apiRequest, type EffectivePermissions, type MediaKind, type TrackView } from '@/lib/api';
+import { classifyNetwork, initialTier, sampleFromStats, SCREEN_BITRATE, TierTracker, type NetworkTier } from '@/lib/screenQuality';
 
 /**
  * WebRTC through Cloudflare Realtime SFU, signalled via our backend
@@ -37,7 +38,16 @@ type PullResult = {
   tracks: { mid?: string; trackName?: string; userId?: string; kind?: MediaKind }[];
 };
 
-const MAX_BITRATE: Partial<Record<MediaKind, number>> = { screen: 1_000_000, video: 600_000 };
+// Screen share starts at the browser's best guess and then adapts (lib/screenQuality.ts).
+const MAX_BITRATE: Partial<Record<MediaKind, number>> = { screen: SCREEN_BITRATE[initialTier()], video: 600_000 };
+const QUALITY_CHECK_MS = 5000;
+
+async function setMaxBitrate(sender: RTCRtpSender, bps: number) {
+  const params = sender.getParameters();
+  params.encodings = params.encodings?.length ? params.encodings : [{}];
+  params.encodings[0].maxBitrate = bps;
+  await sender.setParameters(params).catch(() => undefined);
+}
 const KIND_LABEL: Record<MediaKind, string> = { audio: 'microphone', video: 'camera', screen: 'screen share' };
 
 async function captureTrack(kind: MediaKind): Promise<MediaStreamTrack> {
@@ -115,6 +125,8 @@ export function useClassMedia(options: {
   const [remote, setRemote] = useState<RemoteTrack[]>([]);
   const [local, setLocal] = useState<Partial<Record<MediaKind, MediaStreamTrack>>>({});
   const [busy, setBusy] = useState<Partial<Record<MediaKind, boolean>>>({});
+  /** Presenter only: current adaptive screen-share tier and cap. */
+  const [screenQuality, setScreenQuality] = useState<{ tier: NetworkTier; bitrate: number } | null>(null);
 
   const run = useCallback(<T,>(work: () => Promise<T>): Promise<T> => {
     const next = queueRef.current.then(work, work);
@@ -280,12 +292,7 @@ export function useClassMedia(options: {
           }
 
           const cap = MAX_BITRATE[kind];
-          if (cap) {
-            const params = transceiver.sender.getParameters();
-            params.encodings = params.encodings?.length ? params.encodings : [{}];
-            params.encodings[0].maxBitrate = cap;
-            await transceiver.sender.setParameters(params).catch(() => undefined);
-          }
+          if (cap) await setMaxBitrate(transceiver.sender, cap);
           localsRef.current.set(kind, { kind, track: captured, transceiver, mid });
           // "Stop sharing" from the browser's own bar.
           captured.onended = () => void stopLocal(kind, false);
@@ -329,6 +336,46 @@ export function useClassMedia(options: {
     for (const kind of [...localsRef.current.keys()]) if (!permissions[kind]) void stopLocal(kind, true);
   }, [permissions, stopLocal]);
 
+  /* ---------------- adaptive screen-share quality ----------------------- */
+  // While sharing, read WebRTC stats every few seconds and move the screen
+  // share between the poor / normal / good caps (lib/screenQuality.ts).
+  const sharingScreen = Boolean(local.screen);
+  useEffect(() => {
+    if (!sharingScreen) return;
+    const tracker = new TierTracker(initialTier());
+    let applied = -1;
+    let stopped = false;
+
+    const check = async () => {
+      const pub = localsRef.current.get('screen');
+      const pc = pcRef.current;
+      if (!pub || !pc || stopped) return;
+      // The screen track's id in the stats, so loss is read for this stream only.
+      const senderStats = await pub.transceiver.sender.getStats().catch(() => null);
+      let senderSsrc: number | undefined;
+      senderStats?.forEach((s) => {
+        if (s.type === 'outbound-rtp' && typeof s.ssrc === 'number') senderSsrc = s.ssrc;
+      });
+      const report = await pc.getStats().catch(() => null);
+      if (!report || stopped) return;
+      const tier = tracker.update(classifyNetwork(sampleFromStats(report, senderSsrc)));
+      const bitrate = SCREEN_BITRATE[tier];
+      if (bitrate !== applied) {
+        applied = bitrate;
+        await setMaxBitrate(pub.transceiver.sender, bitrate);
+      }
+      setScreenQuality({ tier, bitrate });
+    };
+
+    void check();
+    const timer = setInterval(() => void check(), QUALITY_CHECK_MS);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      setScreenQuality(null);
+    };
+  }, [sharingScreen]);
+
   const status = !enabled ? 'unavailable' : !live ? 'off' : connState;
   // Only what is still wanted; stale entries are replaced if the track is pulled again.
   const remoteSorted = useMemo(
@@ -336,5 +383,5 @@ export function useClassMedia(options: {
     [remote, desiredNames],
   );
 
-  return { status, error, remote: remoteSorted, local, busy, publish, unpublish };
+  return { status, error, remote: remoteSorted, local, busy, publish, unpublish, screenQuality };
 }

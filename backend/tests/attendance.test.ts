@@ -236,7 +236,8 @@ describe('attendance API', () => {
         expect(response.status).toBe(200);
         expect(response.headers.get('content-type')).toContain('text/csv');
         expect(response.headers.get('content-disposition')).toMatch(/attendance-CSC-301-\d{4}-\d{2}-\d{2}\.csv/);
-        expect(csv).toContain('Full name,Matric number,Department');
+        expect(csv).toContain('Department,Full name,Matric number');
+        expect(csv).toContain('Computer Science,'); // full name, not the code
         expect(csv).toContain(student.matricNumber);
         expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
         expect(csv).toContain(',30.0,');

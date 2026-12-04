@@ -99,4 +99,4 @@ Working pattern: `^LCU/[A-Z]{2,4}/\d{2}/\d{3,6}$`, kept in the same config file 
 ## 1.8 Still open
 
 1. **Matric format:** the owner said "something else" also varies, beyond the year and last number. Need to know which part (e.g. is the programme `UG` sometimes different, or is there an extra segment?). Until then the pattern stays lenient on the programme part.
-2. ~~**Department list**~~: set on 2026-12-04 to Computer Science (CSC), Software Engineering (SEN), Computer and Information Science (CIS), Computer and Electronics Engineering (CEE). Full official names to be confirmed.
+2. ~~**Department list**~~: set on 2026-12-04 to Computer Science (CSC), Software Engineering (SEN), Computer and Information Science (CIS), Computer and Electronics Engineering (CEE); added later the same day: Cybersecurity (CYB), Computer Science and Economics (CSE), Information Technology (IFT), Information Systems (IFS). Full official names to be confirmed.

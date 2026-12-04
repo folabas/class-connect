@@ -102,6 +102,7 @@ The connection is authenticated in middleware with the same JWT (ConnectUS patte
 | GET | `/api/classes/:id/sessions` | Members: sessions of a class, newest first |
 | GET | `/api/sessions/:id/attendance` | Staff: all rows + `summary`; students: own row only. Rows: name, matric, department, role, first joined, last left, `inClass`, `totalSeconds`, `lobbySeconds`, `percent`, `joinCount` |
 | GET | `/api/sessions/:id/attendance.csv[?detail=segments]` | Staff: CSV (UTF-8 BOM; formula-injection safe). `detail=segments` = every join/leave with reason |
+| GET | `/api/sessions/:id/attendance.xlsx` | Staff: Excel workbook (Summary, All students, one table per department; full department names, sorted by department) |
 | GET | `/api/sessions/:id/messages?before=&limit=` | Members: chat history, pages of ≤100 |
 | POST | `/api/sessions/:id/media/session` | In-room: create the caller's Cloudflare session (no request body is sent to Cloudflare) |
 | POST | `/api/sessions/:id/media/push` | `{ sessionDescription(offer), tracks:[{mid, kind}] }`. Permission-gated; SDP m-line must match the claimed kind; server names the tracks |

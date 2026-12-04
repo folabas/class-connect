@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import type { RemoteTrack } from '@/hooks/useClassMedia';
 import type { MediaKind, Participant, SessionStatus } from '@/lib/api';
 import { VideoTile } from './MediaElements';
+import { formatKbps, TIER_LABEL, type NetworkTier } from '@/lib/screenQuality';
 
 export const GALLERY_PAGE_SIZE = 12;
 
@@ -23,6 +24,7 @@ export function Stage({
   studentVideoCount,
   galleryPage,
   onGalleryPage,
+  screenQuality,
 }: {
   status: SessionStatus;
   mediaStatus: string;
@@ -34,6 +36,8 @@ export function Stage({
   studentVideoCount: number;
   galleryPage: number;
   onGalleryPage: (page: number) => void;
+  /** Presenter only: adaptive screen-share tier and cap. */
+  screenQuality?: { tier: NetworkTier; bitrate: number } | null;
 }) {
   const nameOf = (userId: string) => names.get(userId)?.fullName ?? 'Someone';
 
@@ -59,7 +63,11 @@ export function Stage({
 
       <div className="relative flex min-h-[260px] flex-1 items-center justify-center rounded-xl border bg-muted/40">
         {local.screen ? (
-          <VideoTile track={local.screen} label="You are sharing your screen" className="h-full w-full" />
+          <VideoTile
+            track={local.screen}
+            label={screenQuality ? `You are sharing · ${TIER_LABEL[screenQuality.tier]} · ${formatKbps(screenQuality.bitrate)}` : 'You are sharing your screen'}
+            className="h-full w-full"
+          />
         ) : main ? (
           <VideoTile track={main.track} label={`${nameOf(main.userId)}${main.kind === 'screen' ? ' · screen' : ''}`} className="h-full w-full" allowFullscreen />
         ) : (

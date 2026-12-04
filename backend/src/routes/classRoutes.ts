@@ -13,7 +13,7 @@ import {
     removeCohost,
     startClassSession,
 } from '../controllers/classController';
-import { endClassSession, exportAttendance, getAttendance, getMessages, getSession } from '../controllers/sessionController';
+import { endClassSession, exportAttendance, exportAttendanceWorkbook, getAttendance, getMessages, getSession } from '../controllers/sessionController';
 import { closeTracks, createMediaSession, pullTracks, pushTracks, renegotiate } from '../controllers/mediaController';
 
 export const classRoutes = express.Router();
@@ -38,6 +38,7 @@ sessionRoutes.get('/:id', getSession);
 sessionRoutes.post('/:id/end', endClassSession);
 sessionRoutes.get('/:id/attendance', getAttendance);
 sessionRoutes.get('/:id/attendance.csv', exportAttendance);
+sessionRoutes.get('/:id/attendance.xlsx', exportAttendanceWorkbook);
 sessionRoutes.get('/:id/messages', getMessages);
 // Media signalling (Cloudflare SFU proxy).
 sessionRoutes.post('/:id/media/session', createMediaSession);

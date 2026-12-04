@@ -243,7 +243,10 @@ export interface AttendanceRow {
   userId: string;
   fullName: string;
   matricNumber: string;
+  /** Stored code, e.g. CSC. */
   department: string;
+  /** Full name, e.g. Computer Science: show this, never the code. */
+  departmentName: string;
   role: ClassRole;
   firstJoinedAt: string;
   lastLeftAt: string | null;

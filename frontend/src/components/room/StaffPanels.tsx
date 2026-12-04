@@ -141,6 +141,9 @@ export function AttendancePanel({ sessionId, token, height }: { sessionId: strin
           {data.summary?.inClass ?? 0} in class · {data.summary?.attended ?? data.rows.length} attended
         </span>
         <span className="flex gap-1">
+          <Button size="sm" onClick={() => void downloadFile(`/api/sessions/${sessionId}/attendance.xlsx`, token, 'attendance.xlsx').catch((e) => toast.error((e as Error).message))} title="One table per department">
+            Excel
+          </Button>
           <Button size="sm" variant="outline" onClick={() => void download(false)}>
             CSV
           </Button>
@@ -162,7 +165,7 @@ export function AttendancePanel({ sessionId, token, height }: { sessionId: strin
                 {r.fullName}
               </p>
               <p className="truncate text-xs text-muted-foreground">
-                {r.matricNumber} · joined {r.joinCount}×
+                {r.departmentName} · {r.matricNumber}
               </p>
             </div>
             <div className="text-right text-sm tabular-nums">
