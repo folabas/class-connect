@@ -1,0 +1,24 @@
+{
+  "name": "classconnect",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Online classrooms for 500+ students with host controls, chat and automatic attendance",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev:backend": "npm run dev --workspace backend",
+    "dev:frontend": "npm run dev --workspace frontend",
+    "build": "npm run build --workspace backend && npm run build --workspace frontend",
+    "test": "npm run test --workspace backend",
+    "lint": "npm run lint --workspace frontend"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "overrides": {
+    "vite": "^7.0.0",
+    "ws": "^8.23.0"
+  }
+}

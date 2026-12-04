@@ -1,0 +1,39 @@
+{
+    "name": "@classconnect/backend",
+    "version": "0.1.0",
+    "private": true,
+    "description": "ClassConnect API: auth, classes, Socket.IO realtime, Cloudflare Realtime media proxy, attendance",
+    "main": "dist/server.js",
+    "scripts": {
+        "dev": "nodemon",
+        "build": "tsc",
+        "start": "node dist/server.js",
+        "typecheck": "tsc --noEmit",
+        "test": "vitest run",
+        "test:watch": "vitest",
+        "load-test": "ts-node --transpile-only scripts/load-test.ts"
+    },
+    "dependencies": {
+        "bcryptjs": "^3.0.3",
+        "cors": "^2.8.5",
+        "dotenv": "^17.2.3",
+        "express": "^5.1.0",
+        "express-rate-limit": "^8.2.1",
+        "helmet": "^8.3.0",
+        "jsonwebtoken": "^9.0.2",
+        "mongoose": "^9.0.0",
+        "socket.io": "^4.8.1",
+        "zod": "^4.1.12"
+    },
+    "devDependencies": {
+        "@types/cors": "^2.8.19",
+        "@types/express": "^5.0.5",
+        "@types/jsonwebtoken": "^9.0.10",
+        "@types/node": "^22.10.0",
+        "nodemon": "^3.1.11",
+        "socket.io-client": "^4.8.1",
+        "ts-node": "^10.9.2",
+        "typescript": "^5.9.3",
+        "vitest": "^4.1.12"
+    }
+}
