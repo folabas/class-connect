@@ -360,3 +360,10 @@ The owner asked to build all remaining phases even though the Cloudflare keys wo
 
 **What:** Initialised git, committed the whole project as `first commit` on `main`, and pushed to https://github.com/folabas/class-connect (the repository was empty beforehand). GitHub's suggested `echo "# class-connect" >> README.md` was skipped because it would have appended a stray heading to the existing README.
 **Safety checks before pushing:** `backend/.env` (Cloudflare tokens, JWT secret), `frontend/.env.local`, `node_modules`, `dist` and `.next` are all git-ignored. The staged content was searched for the actual secret values, and none were found. 117 files committed, including `frontend/AGENTS.md` (written automatically by `next dev`; Next.js recommends committing it).
+
+### Step 35: Render deployment config
+**Date:** 2026-12-04 · **Phase:** 8
+
+**What:** The owner is deploying the backend to Render. Added `render.yaml` (Blueprint: Node web service, Frankfurt region, Starter plan, one instance, health check `/api/health`, generated `JWT_SECRET`, every other secret prompted via `sync: false`) and `.node-version` (22). `docs/DEPLOY.md` gained a Render section: dashboard settings, environment variables, and six gotchas.
+**Verified on a fresh clone of the GitHub repo:** with `NODE_ENV=production` set, Render's build command (`npm ci --include=dev --workspace backend && npm run build --workspace backend`) succeeds. **The same build without `--include=dev` fails with `'tsc' is not recognized`**: with NODE_ENV=production npm skips TypeScript, which is the main trap. The start command (`node backend/dist/server.js`) boots in production mode, reads `PORT` and answers `/api/health`. The Cloudflare keys were left out of that boot so the free tier was not touched. Temp clone and temp database deleted.
+**Owner still needs to:** create a MongoDB Atlas cluster and allow Render's IPs (`0.0.0.0/0` on plans without static outbound IPs), set `ALLOWED_ORIGINS`/`FRONTEND_URL` to the frontend's real URL once it is deployed, and choose Starter or above for real classes (the free plan sleeps and drops all sockets).

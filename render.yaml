@@ -1,0 +1,49 @@
+# Render Blueprint for the ClassConnect API.
+# Render dashboard -> New -> Blueprint -> pick this repository. Render reads this
+# file and asks for every value marked `sync: false`.
+#
+# Notes that matter (details in docs/DEPLOY.md):
+# - Build from the REPO ROOT: npm workspaces share one package-lock.json.
+# - `--include=dev` is required: NODE_ENV=production would otherwise make npm
+#   skip TypeScript, and the build would fail.
+# - Keep ONE instance. Presence, raised hands and media state live in memory;
+#   two instances would split a class in half.
+# - The free plan sleeps after 15 minutes idle and drops every socket. Use a
+#   paid plan for real classes.
+
+services:
+  - type: web
+    name: classconnect-api
+    runtime: node
+    plan: starter
+    # Closest Render region to West Africa.
+    region: frankfurt
+    buildCommand: npm ci --include=dev --workspace backend && npm run build --workspace backend
+    startCommand: node backend/dist/server.js
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRE
+        value: 7d
+      # mongodb+srv://USER:PASS@cluster.mongodb.net/classconnect
+      - key: MONGODB_URI
+        sync: false
+      # Your web app's URL(s), comma-separated, e.g. https://classconnect.vercel.app
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: CLOUDFLARE_TURN_KEY_ID
+        sync: false
+      - key: CLOUDFLARE_TURN_API_TOKEN
+        sync: false
+      - key: CLOUDFLARE_SFU_APP_ID
+        sync: false
+      - key: CLOUDFLARE_SFU_APP_TOKEN
+        sync: false
