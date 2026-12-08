@@ -151,3 +151,69 @@ export async function me(req: AuthRequest, res: Response): Promise<void> {
     }
     sendData(res, 200, { user: toPublicUser(user) });
 }
+
+const updateProfileSchema = z.object({
+    fullName: z.string().trim().min(2, 'Enter your full name').max(120, 'Name is too long'),
+    department: z.string().trim().min(1, 'Choose your department'),
+});
+
+// PATCH /api/auth/me
+export async function updateMe(req: AuthRequest, res: Response): Promise<void> {
+    const parsed = updateProfileSchema.safeParse(req.body);
+    if (!parsed.success) {
+        sendError(res, 400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', zodFieldErrors(parsed.error));
+        return;
+    }
+
+    const { fullName, department } = parsed.data;
+    if (!isDepartmentCode(department)) {
+        sendError(res, 400, 'INVALID_DEPARTMENT', 'Choose a department from the list.', {
+            department: 'Choose a department from the list',
+        });
+        return;
+    }
+
+    const user = await User.findById(req.user!.userId);
+    if (!user) {
+        sendError(res, 401, 'UNAUTHORIZED', 'User no longer exists.');
+        return;
+    }
+
+    user.fullName = fullName;
+    user.department = department;
+    await user.save();
+
+    sendData(res, 200, { user: toPublicUser(user) });
+}
+
+const changePasswordSchema = z.object({
+    currentPassword: z.string().min(1, 'Enter your current password'),
+    newPassword: z.string().min(8, 'New password must be at least 8 characters').max(128),
+});
+
+// POST /api/auth/password
+export async function changePassword(req: AuthRequest, res: Response): Promise<void> {
+    const parsed = changePasswordSchema.safeParse(req.body);
+    if (!parsed.success) {
+        sendError(res, 400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', zodFieldErrors(parsed.error));
+        return;
+    }
+
+    const user = await User.findById(req.user!.userId).select('+password');
+    if (!user) {
+        sendError(res, 401, 'UNAUTHORIZED', 'User no longer exists.');
+        return;
+    }
+
+    if (!(await user.comparePassword(parsed.data.currentPassword))) {
+        sendError(res, 400, 'INVALID_CREDENTIALS', 'Current password is incorrect.', {
+            currentPassword: 'Current password is incorrect',
+        });
+        return;
+    }
+
+    user.password = parsed.data.newPassword;
+    await user.save();
+
+    sendData(res, 200, { updated: true });
+}

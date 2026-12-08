@@ -9,10 +9,14 @@ const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin']
 
 export const metadata: Metadata = {
   title: {
-    default: 'ClassConnect',
-    template: '%s · ClassConnect',
+    default: 'KLASS: Video Conferencing for Students',
+    template: '%s · KLASS',
   },
-  description: 'Live online classes for large cohorts, with automatic attendance.',
+  description: 'Video conferencing for students. Live online classes for large cohorts, with automatic attendance.',
+  icons: {
+    icon: '/icon.png',
+    apple: '/icon.png',
+  },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Maximize, Minimize } from 'lucide-react';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { FullScreenIcon, Minimize01Icon } from '@hugeicons/core-free-icons';
 import type { RemoteTrack } from '@/hooks/useClassMedia';
 
 /** iPhone Safari cannot make a <div> full screen, only the <video> itself. */
@@ -86,7 +87,7 @@ export function VideoTile({
           title={isFullscreen ? 'Exit full screen (Esc)' : 'Full screen (or double-click)'}
           className="absolute right-2 top-2 rounded-md bg-black/60 p-1.5 text-white opacity-80 transition-opacity hover:opacity-100 focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
         >
-          {isFullscreen ? <Minimize className="size-5" /> : <Maximize className="size-5" />}
+          {isFullscreen ? <HugeiconsIcon icon={Minimize01Icon} size={18} /> : <HugeiconsIcon icon={FullScreenIcon} size={18} />}
         </button>
       )}
     </div>

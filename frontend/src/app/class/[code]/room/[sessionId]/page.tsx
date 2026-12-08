@@ -4,6 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { Cancel01Icon } from '@hugeicons/core-free-icons';
+import { AppFooter } from '@/components/AppFooter';
 import { RequireAuth } from '@/components/RequireAuth';
 import { StatusBadge } from '@/components/RoleBadge';
 import { Button } from '@/components/ui/button';
@@ -13,19 +16,20 @@ import { ControlBar } from '@/components/room/ControlBar';
 import { RemoteAudio } from '@/components/room/MediaElements';
 import { PeoplePanel } from '@/components/room/PeoplePanel';
 import { GALLERY_PAGE_SIZE, Stage } from '@/components/room/Stage';
-import { AttendancePanel, HandsPanel, HostSettings, MyTime } from '@/components/room/StaffPanels';
+import { MyTime } from '@/components/room/StaffPanels';
 import { useClassMedia } from '@/hooks/useClassMedia';
 import { useClassRoom } from '@/hooks/useClassRoom';
 import { useResource } from '@/hooks/useResource';
 import { apiGet, apiRequest, formatMinutes, isStaff, type AttendanceReport, type ClassView, type MediaKind, type SessionView } from '@/lib/api';
+import { usePreferences } from '@/lib/preferences';
 
 export default function RoomPage() {
   const { code, sessionId } = useParams<{ code: string; sessionId: string }>();
   return <RequireAuth>{({ token }) => <Room code={code} sessionId={sessionId} token={token} />}</RequireAuth>;
 }
 
-type Tab = 'people' | 'chat' | 'hands' | 'settings' | 'attendance';
-const PANEL_HEIGHT = 520;
+type Drawer = 'people' | 'chat' | null;
+const DRAWER_HEIGHT = 420;
 
 function formatClock(ms: number) {
   const total = Math.max(0, Math.floor(ms / 1000));
@@ -46,11 +50,12 @@ function Elapsed({ since }: { since: string }) {
 
 function Room({ code, sessionId, token }: { code: string; sessionId: string; token: string }) {
   const router = useRouter();
+  const { prefs } = usePreferences();
   const room = useClassRoom(sessionId, token);
   const { data: info } = useResource(`session:${sessionId}`, () => apiGet<{ class: ClassView }>(`/api/sessions/${sessionId}`, token));
   const cls = info?.class ?? null;
 
-  const [tab, setTab] = useState<Tab>('people');
+  const [drawer, setDrawer] = useState<Drawer>(null);
   const [busy, setBusy] = useState(false);
   const [galleryPage, setGalleryPage] = useState(0);
   const [audioBlocked, setAudioBlocked] = useState(false);
@@ -90,21 +95,33 @@ function Room({ code, sessionId, token }: { code: string; sessionId: string; tok
   });
   const onAudioBlocked = useCallback(() => setAudioBlocked(true), []);
 
+  const toggleMedia = useCallback(
+    (kind: MediaKind) => void (media.local[kind] ? media.unpublish(kind) : media.publish(kind)),
+    [media],
+  );
+
   if (room.phase.kind === 'ended') return <Summary session={room.phase.session} cls={cls} code={code} token={token} />;
 
   if (room.phase.kind === 'error') {
     return (
-      <main className="mx-auto max-w-md px-6 py-24 text-center">
-        <p className="text-lg font-medium">{room.phase.message}</p>
-        <Button className="mt-6" variant="outline" onClick={() => router.push(`/class/${code}`)}>
-          Back to class
-        </Button>
-      </main>
+      <div className="flex min-h-screen flex-col bg-white text-neutral-950">
+        <main className="mx-auto flex max-w-md flex-1 flex-col items-center justify-center px-6 py-24 text-center">
+          <p className="text-lg font-medium">{room.phase.message}</p>
+          <Button className="mt-6" variant="outline" onClick={() => router.push(`/class/${code}`)}>
+            Back to class
+          </Button>
+        </main>
+        <AppFooter />
+      </div>
     );
   }
 
   if (room.phase.kind === 'connecting' || !room.session || !room.you || !room.permissions) {
-    return <main className="flex min-h-screen items-center justify-center text-muted-foreground">Joining class…</main>;
+    return (
+      <main className="flex h-dvh w-screen items-center justify-center bg-white text-sm text-neutral-500">
+        Joining class…
+      </main>
+    );
   }
 
   const { session, you, permissions, actions } = room;
@@ -125,115 +142,64 @@ function Room({ code, sessionId, token }: { code: string; sessionId: string; tok
     if (!window.confirm('End the class for everyone? Attendance stops counting now.')) return;
     void act(() => apiRequest(`/api/sessions/${session.id}/end`, { method: 'POST', token }));
   };
-  const toggleMedia = (kind: MediaKind) => void (media.local[kind] ? media.unpublish(kind) : media.publish(kind));
-
-  const tabs: { id: Tab; label: string; badge?: number }[] = [
-    { id: 'people', label: 'People', badge: room.count },
-    { id: 'chat', label: 'Chat' },
-    ...(staff
-      ? ([
-          { id: 'hands', label: 'Hands', badge: room.hands.length || undefined },
-          { id: 'attendance', label: 'Attendance' },
-          { id: 'settings', label: 'Settings' },
-        ] as const)
-      : []),
-  ];
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="border-b">
-        <div className="mx-auto flex min-h-14 max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-3">
-            <Link href={`/class/${code}`} className="truncate font-semibold">
-              {cls?.title ?? 'Class'}
-            </Link>
-            <StatusBadge status={session.status} locked={session.locked} />
-            {session.status === 'live' && session.startedAt && (
-              <span className="text-sm text-muted-foreground">
-                <Elapsed since={session.startedAt} />
-              </span>
-            )}
-            {!staff && <MyTime sessionId={sessionId} token={token} />}
-          </div>
-          <div className="flex items-center gap-2">
-            {!room.connected && <span className="text-sm text-amber-600">Reconnecting…</span>}
-            {you.role === 'host' && session.status === 'waiting' && (
-              <Button size="sm" onClick={start} disabled={busy}>
-                Start class
-              </Button>
-            )}
-            {staff && (
-              <Button size="sm" variant="outline" onClick={() => act(() => actions.setLocked(!session.locked))} disabled={busy}>
-                {session.locked ? 'Unlock' : 'Lock room'}
-              </Button>
-            )}
-            {you.role === 'host' && (
-              <Button size="sm" variant="destructive" onClick={end} disabled={busy}>
-                End class
-              </Button>
-            )}
-            <Button size="sm" variant="ghost" onClick={() => router.push(`/class/${code}`)}>
-              Leave
-            </Button>
-          </div>
-        </div>
-      </header>
-
-      <div className="mx-auto grid w-full max-w-7xl flex-1 gap-4 p-4 lg:grid-cols-[1fr_340px]">
-        <section className="flex min-h-[360px] flex-col rounded-xl border">
-          <div className="flex-1 p-3">
-            <Stage
-              status={session.status}
-              mediaStatus={media.status}
-              mediaError={media.error}
-              screenQuality={media.screenQuality}
-              remote={media.remote}
-              local={media.local}
-              names={names}
-              staffIds={staffIds}
-              studentVideoCount={studentVideo.length}
-              galleryPage={page}
-              onGalleryPage={setGalleryPage}
-            />
-          </div>
-          {live && (
-            <ControlBar
-              canMedia={media.status === 'ready'}
-              permissions={permissions}
-              local={media.local}
-              busy={media.busy}
-              onToggle={toggleMedia}
-              isStudent={you.role === 'student'}
-              handRaised={room.handRaised}
-              onHand={() => void (room.handRaised ? actions.lowerHand() : actions.raiseHand()).catch((e) => toast.error((e as Error).message))}
-              audioBlocked={audioBlocked}
-              onUnlockAudio={() => {
-                setAudioBlocked(false);
-                setUnlockKey((k) => k + 1);
-              }}
-            />
+    <div className="relative flex h-dvh w-screen flex-col overflow-hidden bg-white text-neutral-950">
+      {/* Subtle floating top-left status pill */}
+      <div className="pointer-events-none fixed left-3 top-3 z-30 flex max-w-[calc(100vw-1.5rem)] flex-wrap items-center gap-2 sm:left-6 sm:top-5">
+        <div className="pointer-events-auto flex max-w-full flex-wrap items-center gap-2 rounded-full border border-neutral-200 bg-white/90 px-3.5 py-1.5 shadow-sm backdrop-blur-md">
+          <Link href={`/class/${code}`} className="max-w-[140px] truncate text-sm font-semibold text-neutral-950 sm:max-w-xs">
+            {cls?.title ?? 'Class'}
+          </Link>
+          <StatusBadge status={session.status} locked={session.locked} />
+          {prefs.showLiveTimer && session.status === 'live' && session.startedAt && (
+            <span className="text-xs text-neutral-500">
+              <Elapsed since={session.startedAt} />
+            </span>
           )}
-          <RemoteAudio tracks={media.remote.filter((t) => t.kind === 'audio')} unlockKey={unlockKey} onBlocked={onAudioBlocked} />
-        </section>
+          {!staff && <MyTime sessionId={sessionId} token={token} />}
+          {!room.connected && <span className="text-xs font-medium text-amber-600">Reconnecting…</span>}
+        </div>
+      </div>
 
-        <aside className="flex flex-col rounded-xl border" style={{ minHeight: PANEL_HEIGHT + 48 }}>
-          <div role="tablist" className="flex overflow-x-auto border-b">
-            {tabs.map((t) => (
-              <button
-                key={t.id}
-                role="tab"
-                type="button"
-                aria-selected={tab === t.id}
-                onClick={() => setTab(t.id)}
-                className={`flex shrink-0 items-center gap-1.5 px-3 py-3 text-sm ${tab === t.id ? 'border-b-2 border-primary font-medium' : 'text-muted-foreground'}`}
-              >
-                {t.label}
-                {t.badge !== undefined && <span className="rounded-full bg-muted px-1.5 text-xs tabular-nums">{t.badge}</span>}
-              </button>
-            ))}
+      {/* Full-viewport stage */}
+      <main className="flex-1 overflow-hidden p-2 pt-16 sm:p-4 sm:pt-16">
+        <div className="h-full w-full overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-50/40 p-2 sm:p-3">
+          <Stage
+            status={session.status}
+            mediaStatus={media.status}
+            mediaError={media.error}
+            screenQuality={media.screenQuality}
+            remote={media.remote}
+            local={media.local}
+            names={names}
+            staffIds={staffIds}
+            studentVideoCount={studentVideo.length}
+            galleryPage={page}
+            onGalleryPage={setGalleryPage}
+          />
+        </div>
+        <RemoteAudio tracks={media.remote.filter((t) => t.kind === 'audio')} unlockKey={unlockKey} onBlocked={onAudioBlocked} />
+      </main>
+
+      {/* Floating Drawer for Chat or People */}
+      {drawer && (
+        <aside className="fixed bottom-24 right-4 z-30 flex w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl sm:right-6">
+          <div className="flex items-center justify-between border-b border-neutral-100 px-4 py-3">
+            <h2 className="text-sm font-semibold text-neutral-950">
+              {drawer === 'people' ? `People (${room.count})` : 'Class Chat'}
+            </h2>
+            <button
+              type="button"
+              onClick={() => setDrawer(null)}
+              aria-label="Close panel"
+              className="rounded-full p-1 text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-950"
+            >
+              <HugeiconsIcon icon={Cancel01Icon} size={16} />
+            </button>
           </div>
-          <div className="flex-1" style={{ height: PANEL_HEIGHT }}>
-            {tab === 'people' && (
+          <div style={{ height: DRAWER_HEIGHT }}>
+            {drawer === 'people' ? (
               <PeoplePanel
                 participants={room.participants}
                 myUserId={you.userId}
@@ -244,10 +210,9 @@ function Room({ code, sessionId, token }: { code: string; sessionId: string; tok
                 onGrant={actions.grant}
                 onMute={actions.mute}
                 onRemove={actions.remove}
-                height={PANEL_HEIGHT}
+                height={DRAWER_HEIGHT}
               />
-            )}
-            {tab === 'chat' && (
+            ) : (
               <ChatPanel
                 messages={room.messages}
                 hasMore={room.hasMoreChat}
@@ -260,14 +225,43 @@ function Room({ code, sessionId, token }: { code: string; sessionId: string; tok
                 onLoadOlder={actions.loadOlderChat}
               />
             )}
-            {tab === 'hands' && staff && (
-              <HandsPanel hands={room.hands} onAllowSpeak={(userId) => actions.grant(userId, { audio: 'allow' })} onLower={(userId) => actions.lowerHand(userId)} />
-            )}
-            {tab === 'attendance' && staff && <AttendancePanel sessionId={sessionId} token={token} height={PANEL_HEIGHT} />}
-            {tab === 'settings' && staff && <HostSettings permissions={session.permissions} onChange={actions.setRoomPermissions} />}
           </div>
         </aside>
-      </div>
+      )}
+
+      {/* Expandable FAB Control Hub */}
+      <ControlBar
+        code={code}
+        sessionId={sessionId}
+        live={live}
+        canMedia={media.status === 'ready'}
+        permissions={permissions}
+        local={media.local}
+        busy={media.busy}
+        onToggle={toggleMedia}
+        isStudent={you.role === 'student'}
+        isHost={you.role === 'host'}
+        isStaff={staff}
+        sessionStatus={session.status}
+        locked={session.locked}
+        actionBusy={busy}
+        onStart={start}
+        onToggleLock={() => void act(() => actions.setLocked(!session.locked))}
+        onEnd={end}
+        onLeave={() => router.push(`/class/${code}`)}
+        handRaised={room.handRaised}
+        onHand={() => void (room.handRaised ? actions.lowerHand() : actions.raiseHand()).catch((e) => toast.error((e as Error).message))}
+        activeDrawer={drawer}
+        onToggleDrawer={(target) => setDrawer((curr) => (curr === target ? null : target))}
+        participantCount={room.count}
+        handsCount={staff ? room.hands.length : 0}
+        shortcutsEnabled={prefs.keyboardShortcuts}
+        audioBlocked={audioBlocked}
+        onUnlockAudio={() => {
+          setAudioBlocked(false);
+          setUnlockKey((k) => k + 1);
+        }}
+      />
     </div>
   );
 }
@@ -290,33 +284,42 @@ function Summary({ session, cls, code, token }: { session: SessionView; cls: Cla
   ];
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 px-6 py-12">
-      <Card>
-        <CardHeader>
-          <CardTitle>{cancelled ? 'Class was not started' : 'Class ended'}</CardTitle>
-          <CardDescription>{cls?.title ?? 'This session'} is over.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <dl className="divide-y">
-            {rows.map(([label, value]) => (
-              <div key={label} className="flex items-center justify-between gap-4 py-2">
-                <dt className="text-sm text-muted-foreground">{label}</dt>
-                <dd className="text-sm font-medium">{value}</dd>
-              </div>
-            ))}
-          </dl>
-          <div className="mt-6 flex flex-col gap-2">
-            {staff && (
-              <Link href={`/class/${code}/sessions/${session.id}`} className="inline-flex h-9 items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90">
-                View attendance
+    <div className="flex min-h-screen flex-col bg-white text-neutral-950">
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 px-6 py-12">
+        <Card className="border-neutral-200 bg-white shadow-xs">
+          <CardHeader>
+            <CardTitle>{cancelled ? 'Class was not started' : 'Class ended'}</CardTitle>
+            <CardDescription>{cls?.title ?? 'This session'} is over.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <dl className="divide-y divide-neutral-100">
+              {rows.map(([label, value]) => (
+                <div key={label} className="flex items-center justify-between gap-4 py-2">
+                  <dt className="text-sm text-neutral-500">{label}</dt>
+                  <dd className="text-sm font-medium text-neutral-950">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="mt-6 flex flex-col gap-2">
+              {staff && (
+                <Link
+                  href={`/class/${code}/sessions/${session.id}`}
+                  className="inline-flex h-10 items-center justify-center rounded-full bg-neutral-950 text-sm font-medium text-white hover:bg-neutral-800"
+                >
+                  View attendance
+                </Link>
+              )}
+              <Link
+                href={`/class/${code}`}
+                className="inline-flex h-10 items-center justify-center rounded-full border border-neutral-200 text-sm font-medium text-neutral-900 hover:bg-neutral-50"
+              >
+                Back to class
               </Link>
-            )}
-            <Link href={`/class/${code}`} className="inline-flex h-9 items-center justify-center rounded-md border text-sm font-medium hover:bg-muted">
-              Back to class
-            </Link>
-          </div>
-        </CardContent>
-      </Card>
-    </main>
+            </div>
+          </CardContent>
+        </Card>
+      </main>
+      <AppFooter />
+    </div>
   );
 }

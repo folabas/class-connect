@@ -1,5 +1,5 @@
 import express from 'express';
-import { login, me, register } from '../controllers/authController';
+import { changePassword, login, me, register, updateMe } from '../controllers/authController';
 import { authMiddleware } from '../middleware/auth';
 import { authIpLimiter, authLimiter } from '../middleware/rateLimit';
 
@@ -9,5 +9,7 @@ const router = express.Router();
 router.post('/register', authIpLimiter, authLimiter, register);
 router.post('/login', authIpLimiter, authLimiter, login);
 router.get('/me', authMiddleware, me);
+router.patch('/me', authMiddleware, updateMe);
+router.post('/password', authMiddleware, changePassword);
 
 export default router;

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { AppHeader } from '@/components/AppHeader';
+import { AppFooter } from '@/components/AppFooter';
 import { RequireAuth } from '@/components/RequireAuth';
 import { StatusBadge } from '@/components/RoleBadge';
 import { Button } from '@/components/ui/button';
@@ -21,10 +22,13 @@ export default function SessionAttendancePage() {
   return (
     <RequireAuth>
       {({ token }) => (
-        <>
-          <AppHeader />
-          <Report code={code} sessionId={sessionId} token={token} />
-        </>
+        <div className="flex min-h-screen flex-col bg-white text-neutral-950">
+          <AppHeader backHref={`/class/${code}`} />
+          <div className="flex-1">
+            <Report code={code} sessionId={sessionId} token={token} />
+          </div>
+          <AppFooter />
+        </div>
       )}
     </RequireAuth>
   );
@@ -77,19 +81,19 @@ function Report({ code, sessionId, token }: { code: string; sessionId: string; t
     );
 
   return (
-    <main className="mx-auto flex max-w-5xl flex-col gap-6 px-6 py-8">
+    <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <Link href={`/class/${code}`} className="text-sm text-muted-foreground hover:underline">
+        <div className="min-w-0">
+          <Link href={`/class/${code}`} className="text-sm text-neutral-500 hover:underline">
             ← {cls.title}
           </Link>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">Attendance</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-neutral-950">Attendance</h1>
+          <p className="mt-1 text-sm text-neutral-500">
             {s.startedAt ? new Date(s.startedAt).toLocaleString() : `Opened ${new Date(s.openedAt).toLocaleString()}`}
             {report.classSeconds > 0 && ` · ${formatMinutes(report.classSeconds)} taught`}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <StatusBadge status={s.status} />
           {staff && (
             <>

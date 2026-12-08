@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { AppHeader } from '@/components/AppHeader';
+import { AppFooter } from '@/components/AppFooter';
 import { RequireAuth } from '@/components/RequireAuth';
 import { RoleBadge, StatusBadge } from '@/components/RoleBadge';
 import { Button } from '@/components/ui/button';
@@ -17,10 +18,13 @@ export default function ClassPage() {
   return (
     <RequireAuth>
       {({ token, user }) => (
-        <>
-          <AppHeader />
-          <ClassDetail code={code} token={token} myUserId={user.id} />
-        </>
+        <div className="flex min-h-screen flex-col bg-white text-neutral-950">
+          <AppHeader backHref="/classes" />
+          <div className="flex-1">
+            <ClassDetail code={code} token={token} myUserId={user.id} />
+          </div>
+          <AppFooter />
+        </div>
       )}
     </RequireAuth>
   );
@@ -148,10 +152,20 @@ function ClassDetail({ code, token, myUserId }: { code: string; token: string; m
         <Card>
           <CardHeader>
             <CardTitle>Invite students</CardTitle>
-            <CardDescription>Share the code or link. Anyone with a ClassConnect account can join.</CardDescription>
+            <CardDescription>Share the code or link. Anyone with a KLASS account can join.</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap items-center gap-3">
-            <span className="rounded-md bg-muted px-3 py-2 font-mono text-lg tracking-widest">{cls.joinCode}</span>
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard.writeText(cls.joinCode);
+                toast.success('Class code copied');
+              }}
+              title="Click to copy class code"
+              className="rounded-md bg-neutral-100 px-3 py-2 font-mono text-lg tracking-widest text-neutral-900 transition-colors hover:bg-neutral-200"
+            >
+              {cls.joinCode}
+            </button>
             <Button
               variant="outline"
               onClick={() => {
@@ -161,7 +175,7 @@ function ClassDetail({ code, token, myUserId }: { code: string; token: string; m
             >
               Copy link
             </Button>
-            <span className="truncate text-sm text-muted-foreground">{shareLink}</span>
+            <span className="min-w-0 max-w-full truncate text-sm text-muted-foreground">{shareLink}</span>
           </CardContent>
         </Card>
       )}

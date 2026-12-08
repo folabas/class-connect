@@ -14,6 +14,7 @@ interface AuthContextValue {
   state: AuthState;
   login(identifier: string, password: string): Promise<User>;
   register(input: RegisterInput): Promise<User>;
+  updateUser(user: User): void;
   logout(): void;
 }
 
@@ -68,12 +69,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [accept],
   );
 
+  const updateUser = useCallback((user: User) => {
+    setState((curr) => (curr.status === 'authenticated' ? { ...curr, user } : curr));
+  }, []);
+
   const logout = useCallback(() => {
     window.localStorage.removeItem(TOKEN_KEY);
     setState(ANONYMOUS);
   }, []);
 
-  const value = useMemo(() => ({ state, login, register, logout }), [state, login, register, logout]);
+  const value = useMemo(() => ({ state, login, register, updateUser, logout }), [state, login, register, updateUser, logout]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
