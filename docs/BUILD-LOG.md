@@ -446,3 +446,9 @@ The owner asked to build all remaining phases even though the Cloudflare keys wo
 2. **Overlap fix.** The expanded floating toolbar covered the bottom of the People/Chat drawers, hiding a selected person's buttons (Mute, Remove, co-host). Opening Chat, People or Host Controls now collapses the toolbar.
 **Files:** `frontend/src/components/room/PeoplePanel.tsx` (`onSetCohost`), `HostControlsSheet.tsx` (pass-through), `ControlBar.tsx` (collapse on open), `app/class/[code]/room/[sessionId]/page.tsx` (`setCohost`).
 **How verified:** typecheck + lint clean, production build OK. In the browser, a test host in a live room with a test student connected from a script: expand → People (the toolbar collapsed by itself) → select student → **Make co-host** → badge changed to Co-host and the button became Remove co-host; the student's connection received `class:role → cohost` live; **Remove co-host** reverted it. The only console errors were the known pre-login 401s from a stale saved sign-in. Test data deleted.
+
+### Step 44: Weekly cost estimate for 300-student classes
+**Date:** 2026-12-08
+
+**What:** The owner asked for the weekly cost at 300 students per class, 2-hour classes, 5 or 3 classes a week. Added `docs/07-COST-AND-SCALING.md` §7.6 with the method, the pricing used (Cloudflare checked on its own docs: $0.05/GB egress, 1,000 GB/month free shared by SFU and TURN, TURN free with the SFU), per-scenario bandwidth, fixed hosting and totals. Typical (normal-quality screen share + audio, Render Standard, Atlas M0, Vercel Pro): **≈ $55.55/week for 5 classes, ≈ $32.87/week for 3 classes**. Biggest risk flagged: student cameras (up to ≈ $48.60 per class-hour).
+**Caveat:** bitrates are the app's caps (upper bounds); Render, Atlas and Vercel prices come from secondary sources and should be re-checked.
