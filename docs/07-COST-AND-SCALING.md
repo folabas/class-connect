@@ -78,7 +78,7 @@ Beyond the free tier, audio + screen share costs roughly **$7–11 per extra 500
 | 5 classes × 2 h | $45.16 | $10.39 | **$55.55** | ≈ $241 | ≈ $0.19 |
 | 3 classes × 2 h | $22.48 | $10.39 | **$32.87** | ≈ $142 | ≈ $0.11 |
 
-Range for 5 classes/week: about **$11.75** (lean hosting, poor-quality screen) to **$102.80** (good quality, recommended hosting) per week. For 3 classes: **$1.62** (audio only, lean) to **$61.22**.
+Range with screen sharing, per week: 5 classes **$33.28** (poor-connection quality, lean hosting) to **$102.80** (good quality, recommended hosting); 3 classes **$16.00** to **$61.22**. Audio-only classes stay inside the free allowance: hosting only, **$1.62** lean or **$10.39** recommended.
 
 **Biggest cost risk: student cameras.** With students' cameras on, every viewer pulls the visible tiles: 3 tiles ≈ **243 GB ($12.15) per class-hour**, a full page of 12 ≈ **972 GB ($48.60) per class-hour**. Keep "Students can turn on camera" off except briefly.
 
