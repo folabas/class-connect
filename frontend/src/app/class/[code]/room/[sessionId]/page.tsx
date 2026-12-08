@@ -141,6 +141,10 @@ function Room({ code, sessionId, token }: { code: string; sessionId: string; tok
   }
 
   const start = () => act(() => apiRequest(`/api/classes/${session.classId}/sessions`, { method: 'POST', token }));
+  // Host only (the server enforces it). The role change reaches everyone in
+  // the room live, and the new co-host gets the host tools without reconnecting.
+  const setCohost = (userId: string, makeCohost: boolean) =>
+    apiRequest(`/api/classes/${session.classId}/cohosts/${userId}`, { method: makeCohost ? 'PUT' : 'DELETE', token });
   const end = () => {
     if (!window.confirm('End the class for everyone? Attendance stops counting now.')) return;
     void act(() => apiRequest(`/api/sessions/${session.id}/end`, { method: 'POST', token }));
@@ -213,6 +217,7 @@ function Room({ code, sessionId, token }: { code: string; sessionId: string; tok
                 onGrant={actions.grant}
                 onMute={actions.mute}
                 onRemove={actions.remove}
+                onSetCohost={you.role === 'host' ? setCohost : undefined}
                 height={DRAWER_HEIGHT}
               />
             ) : (
@@ -255,6 +260,7 @@ function Room({ code, sessionId, token }: { code: string; sessionId: string; tok
           onGrant={actions.grant}
           onMute={actions.mute}
           onRemove={actions.remove}
+          onSetCohost={you.role === 'host' ? setCohost : undefined}
           onLowerHand={(userId) => actions.lowerHand(userId)}
         />
       )}

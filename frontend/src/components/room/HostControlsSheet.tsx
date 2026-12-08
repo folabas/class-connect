@@ -39,6 +39,7 @@ export function HostControlsSheet({
   onGrant,
   onMute,
   onRemove,
+  onSetCohost,
   onLowerHand,
 }: {
   open: boolean;
@@ -61,6 +62,8 @@ export function HostControlsSheet({
   onGrant: (userId: string, patch: Partial<Grant>) => Promise<unknown>;
   onMute: (userId: string) => Promise<unknown>;
   onRemove: (userId: string) => Promise<unknown>;
+  /** Host only: make someone co-host or a student again. */
+  onSetCohost?: (userId: string, makeCohost: boolean) => Promise<unknown>;
   onLowerHand: (userId: string) => Promise<unknown>;
 }) {
   const [tab, setTab] = useState<Tab>('permissions');
@@ -156,6 +159,7 @@ export function HostControlsSheet({
             onGrant={onGrant}
             onMute={onMute}
             onRemove={onRemove}
+            onSetCohost={onSetCohost}
             height={LIST_HEIGHT}
           />
         )}

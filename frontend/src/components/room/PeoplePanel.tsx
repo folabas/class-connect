@@ -10,7 +10,8 @@ import type { ClassRole, Grant, MediaKind, Participant } from '@/lib/api';
 
 /**
  * Everyone in the room (virtualised for 500+). Staff can select a person to
- * open their actions: allow to speak / camera / screen, mute, remove.
+ * open their actions: allow to speak / camera / screen, mute, remove. The host
+ * can also make someone co-host (or undo it) without leaving the room.
  */
 export function PeoplePanel({
   participants,
@@ -22,6 +23,7 @@ export function PeoplePanel({
   onGrant,
   onMute,
   onRemove,
+  onSetCohost,
   height,
 }: {
   participants: Participant[];
@@ -34,6 +36,8 @@ export function PeoplePanel({
   onGrant: (userId: string, patch: Partial<Grant>) => Promise<unknown>;
   onMute: (userId: string) => Promise<unknown>;
   onRemove: (userId: string) => Promise<unknown>;
+  /** Host only: make someone co-host (true) or a student again (false). */
+  onSetCohost?: (userId: string, makeCohost: boolean) => Promise<unknown>;
   height: number;
 }) {
   const staff = myRole === 'host' || myRole === 'cohost';
@@ -107,6 +111,21 @@ export function PeoplePanel({
             </div>
           )}
           <div className="flex flex-wrap gap-2">
+            {myRole === 'host' && onSetCohost && (
+              <Button
+                size="sm"
+                variant={selected.role === 'cohost' ? 'default' : 'outline'}
+                onClick={() => {
+                  const make = selected.role === 'student';
+                  void act(
+                    () => onSetCohost(selected.userId, make),
+                    make ? `${selected.fullName} is now a co-host` : `${selected.fullName} is no longer a co-host`,
+                  );
+                }}
+              >
+                {selected.role === 'student' ? 'Make co-host' : 'Remove co-host'}
+              </Button>
+            )}
             <Button size="sm" variant="outline" onClick={() => act(() => onMute(selected.userId), `${selected.fullName} muted`)}>
               Mute
             </Button>

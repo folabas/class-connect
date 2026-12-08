@@ -199,7 +199,10 @@ export function ControlBar({
             icon={Comment01Icon}
             label="Chat"
             active={activeDrawer === 'chat'}
-            onClick={() => onToggleDrawer('chat')}
+            onClick={() => {
+              setExpanded(false); // the open toolbar would cover the panel's buttons
+              onToggleDrawer('chat');
+            }}
           />
 
           <FabAction
@@ -207,7 +210,10 @@ export function ControlBar({
             label="People"
             active={activeDrawer === 'people'}
             badge={participantCount}
-            onClick={() => onToggleDrawer('people')}
+            onClick={() => {
+              setExpanded(false);
+              onToggleDrawer('people');
+            }}
           />
 
           {isHost && sessionStatus === 'waiting' && (
@@ -228,7 +234,10 @@ export function ControlBar({
                 label="Host Controls"
                 badge={handsCount}
                 active={hostControlsOpen}
-                onClick={onToggleHostControls}
+                onClick={() => {
+                  setExpanded(false);
+                  onToggleHostControls?.();
+                }}
               />
             </>
           )}
