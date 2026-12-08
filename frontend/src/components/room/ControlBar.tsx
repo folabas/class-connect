@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import {
   CallEnd01Icon,
@@ -32,12 +31,9 @@ interface FabActionProps {
   destructive?: boolean;
   badge?: number;
   onClick?: () => void;
-  href?: string;
-  /** Open the link in a new tab (keeps the live room, and its media, running here). */
-  newTab?: boolean;
 }
 
-function FabAction({ icon, label, active, disabled, destructive, badge, onClick, href, newTab }: FabActionProps) {
+function FabAction({ icon, label, active, disabled, destructive, badge, onClick }: FabActionProps) {
   const baseClass = `relative inline-flex h-11 w-11 items-center justify-center rounded-full border transition-all ${
     destructive
       ? 'border-red-200 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white'
@@ -57,20 +53,6 @@ function FabAction({ icon, label, active, disabled, destructive, badge, onClick,
     </>
   );
 
-  if (href) {
-    return (
-      <Link
-        href={href}
-        title={newTab ? `${label} (opens in a new tab)` : label}
-        aria-label={newTab ? `${label} (opens in a new tab)` : label}
-        className={baseClass}
-        {...(newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-      >
-        {content}
-      </Link>
-    );
-  }
-
   return (
     <button
       type="button"
@@ -88,8 +70,6 @@ function FabAction({ icon, label, active, disabled, destructive, badge, onClick,
 
 /** Expandable Floating Action Button housing all icon-based live room controls. */
 export function ControlBar({
-  code,
-  sessionId,
   live,
   canMedia,
   permissions,
@@ -115,9 +95,9 @@ export function ControlBar({
   shortcutsEnabled = true,
   audioBlocked,
   onUnlockAudio,
+  hostControlsOpen = false,
+  onToggleHostControls,
 }: {
-  code: string;
-  sessionId: string;
   live: boolean;
   canMedia: boolean;
   permissions: EffectivePermissions;
@@ -143,6 +123,9 @@ export function ControlBar({
   shortcutsEnabled?: boolean;
   audioBlocked: boolean;
   onUnlockAudio: () => void;
+  /** Host controls panel, shown inside the room (no navigation, media keeps running). */
+  hostControlsOpen?: boolean;
+  onToggleHostControls?: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
 
@@ -244,10 +227,8 @@ export function ControlBar({
                 icon={Setting06Icon}
                 label="Host Controls"
                 badge={handsCount}
-                href={`/class/${code}/room/${sessionId}/host`}
-                // Same-tab navigation would leave the live room and stop the
-                // host's mic and screen share; a second tab keeps both running.
-                newTab
+                active={hostControlsOpen}
+                onClick={onToggleHostControls}
               />
             </>
           )}

@@ -16,6 +16,7 @@ import { ControlBar } from '@/components/room/ControlBar';
 import { RemoteAudio } from '@/components/room/MediaElements';
 import { PeoplePanel } from '@/components/room/PeoplePanel';
 import { GALLERY_PAGE_SIZE, Stage } from '@/components/room/Stage';
+import { HostControlsSheet } from '@/components/room/HostControlsSheet';
 import { MyTime } from '@/components/room/StaffPanels';
 import { useClassMedia } from '@/hooks/useClassMedia';
 import { useClassRoom } from '@/hooks/useClassRoom';
@@ -56,6 +57,8 @@ function Room({ code, sessionId, token }: { code: string; sessionId: string; tok
   const cls = info?.class ?? null;
 
   const [drawer, setDrawer] = useState<Drawer>(null);
+  const [hostOpen, setHostOpen] = useState(false);
+  const closeHost = useCallback(() => setHostOpen(false), []);
   const [busy, setBusy] = useState(false);
   const [galleryPage, setGalleryPage] = useState(0);
   const [audioBlocked, setAudioBlocked] = useState(false);
@@ -229,10 +232,35 @@ function Room({ code, sessionId, token }: { code: string; sessionId: string; tok
         </aside>
       )}
 
+      {/* Host controls, inside the room: no navigation, so media keeps running */}
+      {staff && (
+        <HostControlsSheet
+          open={hostOpen}
+          onClose={closeHost}
+          sessionId={sessionId}
+          token={token}
+          session={session}
+          role={you.role}
+          myUserId={you.userId}
+          participants={room.participants}
+          count={room.count}
+          hands={room.hands}
+          grants={room.grants}
+          raised={raised}
+          speaking={speaking}
+          busy={busy}
+          onToggleLock={() => void act(() => actions.setLocked(!session.locked))}
+          onEnd={end}
+          onSetPermissions={actions.setRoomPermissions}
+          onGrant={actions.grant}
+          onMute={actions.mute}
+          onRemove={actions.remove}
+          onLowerHand={(userId) => actions.lowerHand(userId)}
+        />
+      )}
+
       {/* Expandable FAB Control Hub */}
       <ControlBar
-        code={code}
-        sessionId={sessionId}
         live={live}
         canMedia={media.status === 'ready'}
         permissions={permissions}
@@ -252,7 +280,15 @@ function Room({ code, sessionId, token }: { code: string; sessionId: string; tok
         handRaised={room.handRaised}
         onHand={() => void (room.handRaised ? actions.lowerHand() : actions.raiseHand()).catch((e) => toast.error((e as Error).message))}
         activeDrawer={drawer}
-        onToggleDrawer={(target) => setDrawer((curr) => (curr === target ? null : target))}
+        onToggleDrawer={(target) => {
+          setHostOpen(false);
+          setDrawer((curr) => (curr === target ? null : target));
+        }}
+        hostControlsOpen={hostOpen}
+        onToggleHostControls={() => {
+          setDrawer(null);
+          setHostOpen((open) => !open);
+        }}
         participantCount={room.count}
         handsCount={staff ? room.hands.length : 0}
         shortcutsEnabled={prefs.keyboardShortcuts}
