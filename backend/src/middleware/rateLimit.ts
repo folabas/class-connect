@@ -71,6 +71,18 @@ export const authIpLimiter = rateLimit({
     message: { success: false, code: 'RATE_LIMITED', message: 'Too many sign-in attempts from this network. Please try again shortly.' },
 });
 
+/**
+ * Change password: the current password is required, so without a limit a
+ * stolen sign-in token could be used to guess it. Per account, not per IP.
+ */
+export const passwordChangeLimiter = rateLimit({
+    ...shared,
+    windowMs: 15 * 60 * 1000,
+    limit: 5,
+    keyGenerator: accountOrIp,
+    message: { success: false, code: 'RATE_LIMITED', message: 'Too many password attempts. Please try again in a few minutes.' },
+});
+
 /** State-changing endpoints that create records (e.g. new classes), per account. */
 export const writeLimiter = rateLimit({
     ...shared,

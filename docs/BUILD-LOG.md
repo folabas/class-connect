@@ -415,3 +415,18 @@ The owner asked to build all remaining phases even though the Cloudflare keys wo
 
 **What:** Added Cybersecurity (CYB), Computer Science and Economics (CSE), Information Technology (IFT) and Information Systems (IFS) to `config/institution.ts`; 8 departments in total. PRD and data-model doc updated.
 **How verified:** typecheck clean; codes unique; the running API serves all 8 (so the sign-up dropdown shows them); the new names fit Excel's 31-character sheet-tab limit without shortening.
+
+### Step 41: Pulled the "Ui Overhaul", built, fixed, tested
+**Date:** 2026-12-08
+
+**Pulled:** commit `a99f9d5` "Ui Overhaul" by GitHub user mojojompe (fast-forward; no local work pending): rebrand to **KLASS** (logos, icon), new landing page, auth, classes, class, account and room UIs (floating control button, drawers), a separate **Host controls** page (`/class/[code]/room/[sessionId]/host`), a preferences module, two new icon packages (`@hugeicons/react`, `@hugeicons/core-free-icons`), and two backend endpoints: **edit profile** `PATCH /api/auth/me` (name, department) and **change password** `POST /api/auth/password` (requires the current password).
+
+**Builds:** `npm install` OK. Backend `tsc` build, frontend typecheck, lint and `next build` (all routes including `/host`) all passed with no errors. Earlier features survived the overhaul: full screen, adaptive screen-quality badge, Excel/CSV downloads, full department names.
+
+**Fixed:**
+1. **Host controls left the live room.** The Host Controls button was a same-tab link: clicking it unmounted the room, which stopped the host's mic and screen share and added an attendance leave/rejoin. It now opens in a **new tab** (`target="_blank"`, labelled "opens in a new tab"). The server counts two tabs as one participant, so presence and attendance are unaffected (verified: Participants 1, one attendance record, room tab still connected).
+2. **Change password had no attempt limit**, so a stolen sign-in could be used to guess the current password. Added `passwordChangeLimiter` (5 attempts / 15 min **per account**, not per IP, because of campus NAT). Edit profile now has the standard per-account write limit.
+3. **No tests for the new endpoints.** Added `tests/profile.test.ts` (8): profile update works and can't touch matric/email; bad department/name rejected; sign-in required; password change works (new password works, old stops, stored hashed); wrong current and short new password rejected; per-account limit with another account on the same network unaffected.
+
+**Checked in the browser** (test account on `127.0.0.1`, no Cloudflare media): landing, sign-in, classes, room, host controls (in a second tab) and account pages load with **no console errors**. Matric-number login still works, although the sign-in field is now `type="email"` with an email placeholder (UX note for the designer).
+**Notes for the owner:** the home page no longer has the System status card; use `/api/health` to check the backend. Changing a password does not sign out other devices (sign-in tokens are stateless and last 7 days).

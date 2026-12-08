@@ -33,9 +33,11 @@ interface FabActionProps {
   badge?: number;
   onClick?: () => void;
   href?: string;
+  /** Open the link in a new tab (keeps the live room, and its media, running here). */
+  newTab?: boolean;
 }
 
-function FabAction({ icon, label, active, disabled, destructive, badge, onClick, href }: FabActionProps) {
+function FabAction({ icon, label, active, disabled, destructive, badge, onClick, href, newTab }: FabActionProps) {
   const baseClass = `relative inline-flex h-11 w-11 items-center justify-center rounded-full border transition-all ${
     destructive
       ? 'border-red-200 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white'
@@ -57,7 +59,13 @@ function FabAction({ icon, label, active, disabled, destructive, badge, onClick,
 
   if (href) {
     return (
-      <Link href={href} title={label} aria-label={label} className={baseClass}>
+      <Link
+        href={href}
+        title={newTab ? `${label} (opens in a new tab)` : label}
+        aria-label={newTab ? `${label} (opens in a new tab)` : label}
+        className={baseClass}
+        {...(newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+      >
         {content}
       </Link>
     );
@@ -237,6 +245,9 @@ export function ControlBar({
                 label="Host Controls"
                 badge={handsCount}
                 href={`/class/${code}/room/${sessionId}/host`}
+                // Same-tab navigation would leave the live room and stop the
+                // host's mic and screen share; a second tab keeps both running.
+                newTab
               />
             </>
           )}
